@@ -78,6 +78,23 @@ let let_player_act (player : player) (state : gamestate) : gamestate =
   money in pot set equal to current_bet + a, decrease player chips by
   (current_bet + a - player money in pot)*)
 
+(*
+how might we go through a round?
+first to act goes. then we let player 2 act. 
+p2 can raise fold call or check. 
+round proceeds looping through all players until the list of 
+remaining players all have same chips in pot
+*)
+(*
+let do_round (state: gamestate) : gamestate= 
+let active_players = List.filter (fun f -> f.state <> Folded) state.players in 
+match active_players with
+| [] -> failwith "not a proper hand"
+| [a] -> Interface.win a; 
+| h::t ->
+
+*)
+
 let rec commence_round (state : gamestate) (players : player list) : gamestate =
   match players with
   | [] -> state
@@ -89,7 +106,7 @@ let rec commence_round (state : gamestate) (players : player list) : gamestate =
 (*returns the current player to act (first element of the palyer list)*)
 let player_to_act (state : gamestate) : player =
   match state.players with
-  | [] -> failwith "no playesr"
+  | [] -> failwith "no players"
   | [ a ] -> failwith "one player"
   | h :: t -> h
 
