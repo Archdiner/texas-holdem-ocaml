@@ -1,0 +1,3 @@
+(library
+ (name poker)
+ (modules gamestates players handevaluator clientserver))
