@@ -53,8 +53,10 @@ type player = {
 }
 
 type gamestate = {
-  player_to_act : player;
+  players : player list;
   chips_in_pot : int;
   action : action;
   public_cards : card list;
+  small_blind : int;
+  cards_used : card list;
 }
