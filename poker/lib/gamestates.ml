@@ -36,6 +36,10 @@ type player_action =
   | Call
   | Raise of int
 
+type player_state =
+  | Folded
+  | InTheHand
+
 (*current position type supports 6-handed poker*)
 type position =
   | SB
@@ -49,14 +53,16 @@ type player = {
   name : string;
   chips : int;
   hole_cards : card * card;
-  position : position;
+  state : player_state;
+  money_in_pot : int;
 }
 
 type gamestate = {
   players : player list;
-  chips_in_pot : int;
+  pot : int;
   action : action;
   public_cards : card list;
   small_blind : int;
   cards_used : card list;
+  current_bet : int;
 }
