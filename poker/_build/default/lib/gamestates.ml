@@ -36,7 +36,25 @@ type player_action =
   | Call
   | Raise of int
 
+(*current position type supports 6-handed poker*)
+type position =
+  | SB
+  | BB
+  | Dealer
+  | UTG
+  | UTG1
+  | UTG2
+
 type player = {
   name : string;
   chips : int;
+  hole_cards : card * card;
+  position : position;
+}
+
+type gamestate = {
+  player_to_act : player;
+  chips_in_pot : int;
+  action : action;
+  public_cards : card list;
 }
