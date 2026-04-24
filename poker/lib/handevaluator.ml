@@ -209,3 +209,6 @@ let evaluator (cards : card list) : hands =
     combos_5 cards
     |> List.sort (fun h1 h2 -> compare (rank_hand h2) (rank_hand h1))
     |> List.hd
+
+(* todo: implement some sort of tie-breaking function for same hands*)
+(* make mli file? *)
