@@ -23,10 +23,10 @@ let let_player_act (player : player) (state : gamestate) : gamestate =
   let user_input = read_line () in
   let player_action =
     match user_input with
-    | "Fold" -> Fold
-    | "Check" -> Check
-    | "Call" -> Call
-    | "Raise" ->
+    | "fold" -> Fold
+    | "check" -> Check
+    | "call" -> Call
+    | "raise" ->
         print_endline "How much?";
         let a = int_of_string (read_line ()) in
         Raise a
@@ -137,57 +137,25 @@ let win_pot (state : gamestate) (player : player) : gamestate =
     public_cards = [];
   }
 
-(* let do_round (state: gamestate) : gamestate= let active_players = List.filter
-   (fun f -> f.state <> Folded) state.players in match active_players with | []
-   -> failwith "not a proper hand" | [a] -> Interface.win a; | h::t -> *)
-
-let rec commence_round (state : gamestate) (players : player list) : gamestate =
-  match players with
-  | [] -> state
-  | h :: t -> if h.state = Folded then commence_round state t else failwith ""
-
-(*let first_player (state: gamestate)= if state.action = Preflop then (List.nth
-  state.players 3) else List.nth state.players 1 in *)
-
-(*returns the current player to act (first element of the palyer list)*)
-let player_to_act (state : gamestate) : player =
-  match state.players with
-  | [] -> failwith "no players"
-  | [ a ] -> failwith "one player"
-  | h :: t -> h
-
-let rotate_position (state : gamestate) : gamestate =
-  let new_player_list =
-    match state.players with
-    | [] -> failwith "no playesr"
-    | [ a ] -> failwith "one player"
-    | h :: t -> t @ [ h ]
+let rec commence_round (state : gamestate) (player_queue : player list) :
+    gamestate =
+  let active_players =
+    List.filter (fun f -> f.state = InTheHand) state.players
   in
-  { state with players = new_player_list }
-
-let int_to_rank (a : int) : rank =
-  match a with
-  | 1 -> Ace
-  | 2 -> Two
-  | 3 -> Three
-  | 4 -> Four
-  | 5 -> Five
-  | 6 -> Six
-  | 7 -> Seven
-  | 8 -> Eight
-  | 9 -> Nine
-  | 10 -> Ten
-  | 11 -> Jack
-  | 12 -> Queen
-  | 13 -> King
-  | _ -> failwith "not a valid int"
-
-let int_to_suit (b : int) : suit =
-  match b with
-  | 1 -> Spade
-  | 2 -> Club
-  | 3 -> Heart
-  | 4 -> Diamond
-  | _ -> failwith "not a valid int"
-(* type gamestate = { players : player list; chips_in_pot : int; action :
-   action; public_cards : card list; } *)
+  match active_players with
+  | [] -> failwith "no players"
+  | [ a ] -> win_pot state a
+  | _ -> (
+      match player_queue with
+      | [] -> state
+      | h :: t ->
+          let new_state = let_player_act h state in
+          if new_state.current_bet > state.current_bet then
+            let really_new_state = handle_raise new_state h in
+            let new_player_queue =
+              List.filter
+                (fun f -> f.state = InTheHand)
+                really_new_state.players
+            in
+            commence_round really_new_state new_player_queue
+          else commence_round new_state t)

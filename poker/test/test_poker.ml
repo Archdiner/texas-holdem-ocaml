@@ -84,7 +84,6 @@ let demo_interface () =
       current_bet = 50;
       action = Preflop;
       small_blind = 25;
-      cards_used = [];
     }
   in
 

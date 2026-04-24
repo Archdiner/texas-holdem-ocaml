@@ -6,6 +6,7 @@ Jacob Green (jg2578)
 - List.mem
 - list.for_all
 - thinking of rotation
+- queue logic understanding
 
 
 Judy Hu (jzh24)
