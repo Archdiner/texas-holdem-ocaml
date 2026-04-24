@@ -1,4 +1,0 @@
-(lang dune 3.22)
-(name poker)
-(sections (lib .) (bin ../../bin) (doc ../../doc/poker))
-(files (lib (META dune-package opam)) (bin (poker)) (doc (README.md)))
