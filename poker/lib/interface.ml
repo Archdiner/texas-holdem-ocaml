@@ -1,3 +1,7 @@
+(*need to come up with some sort of interface for playability in demo*)
+(*need functions that we can just call on from other files like display flop display turn 
+display hold cards something that tells a player what actions they can do with display messages etc.*)
+
 open Gamestates
 
 let str_of_suit = function
@@ -47,6 +51,21 @@ let display_cards (cards : card list) : unit =
         |> List.map (fun lines -> List.nth lines i)
         |> String.concat "  " |> print_endline
       done
+
+(*shows one drawn card with a small label so you can see deal flow*)
+let draw_card (label : string) (card : card) : unit =
+  Printf.printf "\n%s\n" label;
+  display_cards [ card ]
+
+(*shows a labeled group of cards like a flop reveal*)
+let draw_cards (label : string) (cards : card list) : unit =
+  Printf.printf "\n%s\n" label;
+  display_cards cards
+
+(*hold'em reveal helpers for game flow*)
+let draw_flop (cards : card list) : unit = draw_cards "flop:" cards
+let draw_turn (card : card) : unit = draw_card "turn:" card
+let draw_river (card : card) : unit = draw_card "river:" card
 
 let str_of_action = function
   | Preflop -> "Preflop"

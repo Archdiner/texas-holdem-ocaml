@@ -14,21 +14,33 @@ let put_blinds (state : gamestate) : gamestate =
   | [] -> failwith "no players"
   | [ a ] -> failwith "one player"
   | s :: b :: t ->
-      let s' =
-        { s with chips = s.chips - sb; money_in_pot = s.money_in_pot + sb }
-      in
+      let s' = { s with chips = s.chips - sb; money_in_pot = s.money_in_pot + sb } in
       let b' =
-        {
-          b with
-          chips = b.chips - (2 * sb);
-          money_in_pot = s.money_in_pot + (2 * sb);
-        }
+        { b with chips = b.chips - (2 * sb); money_in_pot = s'.money_in_pot + (2 * sb) }
       in
       { state with pot = state.pot + (3 * sb); players = s' :: b' :: t }
 
+let can_act (player : player) : bool = player.state = InTheHand && player.chips > 0
+
 let let_player_act (player : player) (state : gamestate) : gamestate =
-  Interface.display_turn state player;
-  let player_action = Interface.prompt_action () in
+  if not (can_act player) then state
+  else
+    let to_call = max 0 (state.current_bet - player.money_in_pot) in
+    let is_legal_action = function
+      | Fold -> true
+      | Check -> to_call = 0
+      | Call -> to_call > 0 && player.chips >= to_call
+      | Raise a -> a > 0 && to_call + a <= player.chips
+    in
+    let rec ask_legal_action () =
+      Interface.display_turn state player;
+      let action = Interface.prompt_action () in
+      if is_legal_action action then action
+      else (
+        print_endline "illegal action for current bet try again";
+        ask_legal_action ())
+    in
+    let player_action = ask_legal_action () in
   match player_action with
   | Fold ->
       {
@@ -81,12 +93,13 @@ let round_done (state : gamestate) : bool =
   let non_folded_players =
     List.filter (fun f -> f.state = InTheHand) state.players
   in
-  match non_folded_players with
+  let players_who_can_act = List.filter can_act non_folded_players in
+  match players_who_can_act with
   | [] -> true
   | _ ->
       List.for_all
         (fun f -> f.money_in_pot = state.current_bet)
-        non_folded_players
+        players_who_can_act
 
 let handle_raise (state : gamestate) (raiser : player) : gamestate =
   let rec rotate_to_raiser = function
@@ -139,6 +152,7 @@ let rec commence_round (state : gamestate) (player_queue : player list) :
       | [] -> state
       | h :: t -> (
           if h.state = Folded then commence_round state t
+          else if not (can_act h) then commence_round state t
           else
             let new_state = let_player_act h state in
 
@@ -153,8 +167,12 @@ let rec commence_round (state : gamestate) (player_queue : player list) :
                   let really_new_state = handle_raise new_state h in
                   let new_player_queue =
                     List.filter
-                      (fun f -> f.state = InTheHand && f.name <> h.name)
+                      (fun f ->
+                        can_act f
+                        && f.state = InTheHand
+                        && f.name <> h.name)
                       really_new_state.players
                   in
                   commence_round really_new_state new_player_queue
-                else commence_round new_state t))
+                else commence_round new_state t)
+      )
