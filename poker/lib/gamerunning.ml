@@ -14,24 +14,21 @@ let put_blinds (state : gamestate) : gamestate =
   | [] -> failwith "no players"
   | [ a ] -> failwith "one player"
   | s :: b :: t ->
-      let s' = { s with chips = s.chips - sb } in
-      let b' = { b with chips = b.chips - (2 * sb) } in
+      let s' =
+        { s with chips = s.chips - sb; money_in_pot = s.money_in_pot + sb }
+      in
+      let b' =
+        {
+          b with
+          chips = b.chips - (2 * sb);
+          money_in_pot = s.money_in_pot + (2 * sb);
+        }
+      in
       { state with pot = state.pot + (3 * sb); players = s' :: b' :: t }
 
 let let_player_act (player : player) (state : gamestate) : gamestate =
-  print_endline "next to act!";
-  let user_input = read_line () in
-  let player_action =
-    match user_input with
-    | "fold" -> Fold
-    | "check" -> Check
-    | "call" -> Call
-    | "raise" ->
-        print_endline "How much?";
-        let a = int_of_string (read_line ()) in
-        Raise a
-    | _ -> failwith "not a valid action"
-  in
+  Interface.display_turn state player;
+  let player_action = Interface.prompt_action () in
   match player_action with
   | Fold ->
       {
@@ -108,6 +105,7 @@ let go_to_next_street (state : gamestate) (action : action) : gamestate =
   }
 
 let win_pot (state : gamestate) (player : player) : gamestate =
+  Interface.win player;
   {
     state with
     players =
@@ -117,19 +115,10 @@ let win_pot (state : gamestate) (player : player) : gamestate =
             {
               f with
               chips = f.chips + state.pot;
-              hole_cards =
-                ({ suit = Spade; rank = Ace }, { suit = Spade; rank = Ace });
               state = InTheHand;
               money_in_pot = 0;
             }
-          else
-            {
-              f with
-              hole_cards =
-                ({ suit = Spade; rank = Ace }, { suit = Spade; rank = Ace });
-              state = InTheHand;
-              money_in_pot = 0;
-            })
+          else { f with state = InTheHand; money_in_pot = 0 })
         state.players;
     action = Preflop;
     pot = 0;
@@ -148,14 +137,24 @@ let rec commence_round (state : gamestate) (player_queue : player list) :
   | _ -> (
       match player_queue with
       | [] -> state
-      | h :: t ->
-          let new_state = let_player_act h state in
-          if new_state.current_bet > state.current_bet then
-            let really_new_state = handle_raise new_state h in
-            let new_player_queue =
-              List.filter
-                (fun f -> f.state = InTheHand)
-                really_new_state.players
+      | h :: t -> (
+          if h.state = Folded then commence_round state t
+          else
+            let new_state = let_player_act h state in
+
+            let remaining_active_players =
+              List.filter (fun f -> f.state = InTheHand) new_state.players
             in
-            commence_round really_new_state new_player_queue
-          else commence_round new_state t)
+            match remaining_active_players with
+            | [] -> failwith "no players"
+            | [ winner ] -> win_pot new_state winner
+            | _ ->
+                if new_state.current_bet > state.current_bet then
+                  let really_new_state = handle_raise new_state h in
+                  let new_player_queue =
+                    List.filter
+                      (fun f -> f.state = InTheHand && f.name <> h.name)
+                      really_new_state.players
+                  in
+                  commence_round really_new_state new_player_queue
+                else commence_round new_state t))
