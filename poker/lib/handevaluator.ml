@@ -4,11 +4,11 @@ type hands =
   (*Rank of highest card in straight*)
   | Straight of rank
   (*Rank of highest card in flush*)
-  | Flush of rank
+  | Flush of rank * rank * rank * rank * rank
   (*Rank of highest card in straight flush*)
   | StraightFlush of rank
   (*Rank of quads*)
-  | FourOfAKind of rank
+  | FourOfAKind of rank * rank
   (*Ranks of three-of-a-kind and pair, respectively*)
   | FullHouse of {
       three : rank;
@@ -104,7 +104,16 @@ let check_flush (cards : card list) : hands option =
   | [] -> None
   | c :: _ ->
       if List.for_all (fun x -> x.suit = c.suit) cards then
-        Some (Flush (List.hd (sort_cards cards)).rank)
+        match sorted_card_ranks cards with
+        | [ c1; c2; c3; c4; c5 ] ->
+            Some
+              (Flush
+                 ( get_rank c1,
+                   get_rank c2,
+                   get_rank c3,
+                   get_rank c4,
+                   get_rank c5 ))
+        | _ -> None
       else None
 
 (* checks that cards are all of the same suit and have consecutive rank values.
@@ -140,7 +149,7 @@ let check_kinds (cards : card list) : hands option =
       card_freqs
   in
   match sorted_card_freqs with
-  | [ (r, 4); (k, 1) ] -> Some (FourOfAKind r)
+  | [ (r, 4); (k, 1) ] -> Some (FourOfAKind (r, k))
   | [ (r1, 3); (r2, 2) ] -> Some (FullHouse { three = r1; two = r2 })
   | [ (r, 3); (k1, 1); (k2, 1) ] -> Some (ThreeOfAKind (r, k1, k2))
   | [ (r1, 2); (r2, 2); (k, 1) ] -> Some (TwoPair (r1, r2, k))
@@ -192,20 +201,52 @@ let combos_5 (cards : card list) = combinations 5 cards |> List.map evaluate_5
 
 (* returns numerical ranking corresponding to a given hand *)
 let rank_hand = function
-  | StraightFlush _ -> 9
-  | FourOfAKind _ -> 8
-  | FullHouse _ -> 7
-  | Flush _ -> 6
-  | Straight _ -> 5
-  | ThreeOfAKind _ -> 4
-  | TwoPair _ -> 3
-  | Pair _ -> 2
-  | HighCard _ -> 1
+  | StraightFlush r -> [ 9; rank_to_value r ]
+  | FourOfAKind (r, k) -> [ 8; rank_to_value r; rank_to_value k ]
+  | FullHouse { three; two } -> [ 7; rank_to_value three; rank_to_value two ]
+  | Flush (r1, r2, r3, r4, r5) ->
+      [
+        6;
+        rank_to_value r1;
+        rank_to_value r2;
+        rank_to_value r3;
+        rank_to_value r4;
+        rank_to_value r5;
+      ]
+  | Straight r -> [ 5; rank_to_value r ]
+  | ThreeOfAKind (r, k1, k2) ->
+      [ 4; rank_to_value r; rank_to_value k1; rank_to_value k2 ]
+  | TwoPair (r1, r2, k) ->
+      [ 3; rank_to_value r1; rank_to_value r2; rank_to_value k ]
+  | Pair (r, k1, k2, k3) ->
+      [
+        2; rank_to_value r; rank_to_value k1; rank_to_value k2; rank_to_value k3;
+      ]
+  | HighCard (c1, c2, c3, c4, c5) ->
+      [
+        1;
+        rank_to_value c1;
+        rank_to_value c2;
+        rank_to_value c3;
+        rank_to_value c4;
+        rank_to_value c5;
+      ]
+
+(* compares two lists *)
+let rec compare_lists lst1 lst2 =
+  match (lst1, lst2) with
+  | [], [] -> 0
+  | x1 :: t1, x2 :: t2 ->
+      if x1 <> x2 then compare x1 x2 else compare_lists t1 t2
+  | [], _ -> -1
+  | _, [] -> 1
+
+(* compares two lists of hands *)
+let compare_hands h1 h2 = compare_lists (rank_hand h1) (rank_hand h2)
 
 (* returns best hand out of 7 given cards *)
 let evaluator (cards : card list) : hands =
   if List.length cards <> 7 then failwith "requires 7 cards"
-  else
-    combos_5 cards
-    |> List.sort (fun h1 h2 -> compare (rank_hand h2) (rank_hand h1))
-    |> List.hd
+  else combos_5 cards |> List.sort (fun h1 h2 -> compare_hands h2 h1) |> List.hd
+
+(* make mli file? *)
