@@ -63,6 +63,5 @@ type gamestate = {
   action : action;
   public_cards : card list;
   small_blind : int;
-  cards_used : card list;
   current_bet : int;
 }
