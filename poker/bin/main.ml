@@ -167,8 +167,21 @@ let run_hand () : unit =
   in
   if state.pot = 0 then print_stacks state
   else
-    let winner = pick_showdown_winner state in
-    Interface.win winner;
-    state |> fun s -> award_pot s winner |> print_stacks
+    let aps = active_players state in
+    match aps with
+    | [] -> failwith "no one left in the hand to award the pot"
+    | [ winner ] ->
+        Interface.win winner;
+        state |> fun s -> award_pot s winner |> print_stacks
+    | _ when List.length state.public_cards <> 5 -> (
+        let n = List.length state.public_cards in
+        failwith
+          (Printf.sprintf
+             "poker: showdown needs 5 community cards, got %d" n)
+      )
+    | _ ->
+        let winner = pick_showdown_winner state in
+        Interface.win winner;
+        state |> fun s -> award_pot s winner |> print_stacks
 
 let () = run_hand ()

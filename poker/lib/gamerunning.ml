@@ -137,7 +137,6 @@ let win_pot (state : gamestate) (player : player) : gamestate =
     action = Preflop;
     pot = 0;
     current_bet = 0;
-    public_cards = [];
   }
 
 let rec commence_round (state : gamestate) (player_queue : player list) :
@@ -150,7 +149,22 @@ let rec commence_round (state : gamestate) (player_queue : player list) :
   | [ a ] -> win_pot state a
   | _ -> (
       match player_queue with
-      | [] -> state
+      | [] -> (
+          if List.length active_players <= 1 then state
+          else if round_done state then
+            state
+          else
+            let need_to_act =
+              List.filter
+                (fun p ->
+                  p.state = InTheHand && can_act p
+                  && p.money_in_pot < state.current_bet)
+                state.players
+            in
+            match need_to_act with
+            | [] -> state
+            | _ -> commence_round state need_to_act
+          )
       | h :: t -> (
           if h.state = Folded then commence_round state t
           else if not (can_act h) then commence_round state t
