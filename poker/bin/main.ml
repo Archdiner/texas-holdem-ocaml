@@ -157,13 +157,18 @@ let run_hand () : unit =
   let state, _ =
     List.fold_left
       (fun (state, deck) (street, deal, show) ->
-        let state = Gamerunning.go_to_next_street state street in
-        let state, deck = deal_and_show deal show state deck in
-        (run_betting_round state, deck))
+        if state.pot = 0 || List.length (active_players state) <= 1 then (state, deck)
+        else
+          let state = Gamerunning.go_to_next_street state street in
+          let state, deck = deal_and_show deal show state deck in
+          let state = run_betting_round state in
+          (state, deck))
       (state, deck) streets
   in
-  let winner = pick_showdown_winner state in
-  Interface.win winner;
-  state |> fun s -> award_pot s winner |> print_stacks
+  if state.pot = 0 then print_stacks state
+  else
+    let winner = pick_showdown_winner state in
+    Interface.win winner;
+    state |> fun s -> award_pot s winner |> print_stacks
 
 let () = run_hand ()

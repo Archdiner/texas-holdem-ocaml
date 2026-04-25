@@ -131,7 +131,8 @@ let win_pot (state : gamestate) (player : player) : gamestate =
               state = InTheHand;
               money_in_pot = 0;
             }
-          else { f with state = InTheHand; money_in_pot = 0 })
+          else
+            { f with money_in_pot = 0 })
         state.players;
     action = Preflop;
     pot = 0;
