@@ -4,19 +4,20 @@ INSTALLATION
 
 2. Initialize OPAM: 
     opam init
+   
     eval $(opam env)
 
-3. Install packages:
+4. Install packages:
     opam install dune ounit2
 
-4. Clone this GitHub repository. 
+5. Clone this GitHub repository. 
     git clone https://github.coecis.cornell.edu/jg2578/3110finalproject-.git
 
-5. Navigate to the project directory: 
+6. Navigate to the project directory: 
     cd 3110finalproject-/poker
 
-6. Build the project:
+7. Build the project:
     dune build
 
-7. Run the demo:
+8. Run the demo:
     dune exec bin/main.exe
