@@ -25,16 +25,25 @@ let str_of_rank = function
   | Queen -> "Q"
   | King -> "K"
 
+let paint_suit (card : card) (text : string) : string =
+  let start =
+    match card.suit with
+    | Heart | Diamond -> "\027[31;1m"
+    | Spade | Club -> "\027[30;1m"
+  in
+  start ^ text ^ "\027[0m"
+
 let card_lines (card : card) : string list =
   let r = str_of_rank card.rank in
   let s = str_of_suit card.suit in
+  let p = paint_suit card in
   [
     "+-------+";
-    Printf.sprintf "| %-2s    |" r;
+    Printf.sprintf "|%s|" (p (Printf.sprintf " %-2s    " r));
     "|       |";
-    Printf.sprintf "|   %s   |" s;
+    Printf.sprintf "|%s|" (p (Printf.sprintf "   %s   " s));
     "|       |";
-    Printf.sprintf "|    %2s |" r;
+    Printf.sprintf "|%s|" (p (Printf.sprintf "    %2s " r));
     "+-------+";
   ]
 
