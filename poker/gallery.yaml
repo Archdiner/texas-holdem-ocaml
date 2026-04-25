@@ -6,10 +6,13 @@ group:
     netid: jzh24
   - name: Asad Rizvi
     netid: sar367
+  - name: Jacob Green
+    netid: jg2578
+
 
 pm:
-  name: Jacob Green
-  netid: jg2578
+  name: Xinrui Liu
+  netid: xl894
 
 publish: false
 title: "Texas Hold'em CLI in OCaml"
