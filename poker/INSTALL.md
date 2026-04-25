@@ -3,9 +3,8 @@ INSTALLATION
     https://opam.ocaml.org/doc/Install.html
 
 2. Initialize OPAM: 
-    opam init
-   
-    eval $(opam env)
+    opam init  
+    eval $(opam env) 
 
 4. Install packages:
     opam install dune ounit2
