@@ -1,3 +1,4 @@
+```
 INSTALLATION
 1. Install OPAM: 
     https://opam.ocaml.org/doc/Install.html
@@ -28,3 +29,4 @@ INSTALLATION
 
 10. Run the demo:
     dune exec bin/main.exe
+```
