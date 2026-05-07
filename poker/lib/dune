@@ -1,3 +1,5 @@
 (library
  (name poker)
- (modules gamestates gamerunning players handevaluator clientserver interface cardgenerator))
+ (modules gamestates gamerunning players handevaluator clientserver interface cardgenerator)
+ (libraries lwt.unix)
+ (preprocess (pps lwt_ppx)))

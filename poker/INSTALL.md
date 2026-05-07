@@ -29,6 +29,15 @@ INSTALLATION
 7. Build the project:
     dune build
 
-8. Run the demo:
-    dune exec bin/main.exe
+8. Run multiplayer poker:
+    Server:
+    dune exec bin/main.exe server
+
+    Client on same computer:
+    dune exec bin/main.exe client
+
+    Client on another computer on the same WiFi:
+    dune exec bin/main.exe client SERVER_WIFI_IP 5000 PlayerName
+
+    The server prints the exact client commands, including the WiFi IP when available.
 ```
