@@ -31,13 +31,13 @@ INSTALLATION
 
 8. Run multiplayer poker:
     Server:
-    dune exec bin/main.exe server
+    dune exec bin/main.exe server 5001 2 1000 10
+    dune exec bin/main.exe server [port] [num players] [initial chips] [small blind]
 
-    Client on same computer:
-    dune exec bin/main.exe client
-
-    Client on another computer on the same WiFi:
-    dune exec bin/main.exe client SERVER_WIFI_IP 5000 PlayerName
+    Will print somethig like: 
+    Same computer: dune exec bin/main.exe client 127.0.0.1 5001 YourName
+    Same WiFi:     dune exec bin/main.exe client 10.48.16.182 5001 TheirName
+    Give one of the Same WiFi commands to your partner.
 
     The server prints the exact client commands, including the WiFi IP when available.
 ```
