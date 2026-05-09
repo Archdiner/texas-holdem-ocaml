@@ -23,7 +23,6 @@ type hands =
   (*Rank of high card and four kickers*)
   | HighCard of rank * rank * rank * rank * rank
 
-(* given a card, returns a numerical value based on its rank *)
 let card_to_rank_value (c : card) : int =
   match c.rank with
   | Two -> 2
@@ -40,7 +39,6 @@ let card_to_rank_value (c : card) : int =
   | King -> 13
   | Ace -> 14
 
-(* given a rank, returns a numerical value *)
 let rank_to_value (r : rank) : int =
   match r with
   | Two -> 2
@@ -57,7 +55,6 @@ let rank_to_value (r : rank) : int =
   | King -> 13
   | Ace -> 14
 
-(* returns the rank for a given numerical value of a card *)
 let get_rank (n : int) : rank =
   match n with
   | 2 -> Two
@@ -75,19 +72,14 @@ let get_rank (n : int) : rank =
   | 14 -> Ace
   | _ -> failwith "invalid rank"
 
-(* sorts a list of cards in descending rank value. returns card list. *)
 let sort_cards (cards : card list) =
   List.sort
     (fun c1 c2 -> compare (card_to_rank_value c2) (card_to_rank_value c1))
     cards
 
-(* sorts a list of cards by descending rank value. returns int list (of card
-   ranks). *)
 let sorted_card_ranks (cards : card list) =
   List.map card_to_rank_value cards |> List.sort (fun c1 c2 -> compare c2 c1)
 
-(* checks that cards are all consecutive rank values. assumes cards is length
-   5. *)
 let check_straight (cards : card list) : hands option =
   let card_values = sorted_card_ranks cards in
   match card_values with
@@ -98,7 +90,6 @@ let check_straight (cards : card list) : hands option =
       else None
   | _ -> None
 
-(* checks that cards are all of the same suit. assumes cards is length 5. *)
 let check_flush (cards : card list) : hands option =
   match cards with
   | [] -> None
@@ -116,14 +107,11 @@ let check_flush (cards : card list) : hands option =
         | _ -> None
       else None
 
-(* checks that cards are all of the same suit and have consecutive rank values.
-   assumes cards is length 5. *)
 let check_straight_flush (cards : card list) : hands option =
   match (check_straight cards, check_flush cards) with
   | Some (Straight r), Some _ -> Some (StraightFlush r)
   | _ -> None
 
-(* creates hashtable card rank and frequency *)
 let get_card_freqs (cards : card list) =
   let h = Hashtbl.create 10 in
   List.iter
@@ -134,7 +122,6 @@ let get_card_freqs (cards : card list) =
     cards;
   h
 
-(* determines non-straight/flush/highcard hands*)
 let check_kinds (cards : card list) : hands option =
   let card_freqs =
     Hashtbl.fold
@@ -156,7 +143,6 @@ let check_kinds (cards : card list) : hands option =
   | [ (r, 2); (k1, 1); (k2, 1); (k3, 1) ] -> Some (Pair (r, k1, k2, k3))
   | _ -> None
 
-(* high card *)
 let check_high_card (cards : card list) : hands option =
   let card_ranks = sorted_card_ranks cards in
   match card_ranks with
@@ -166,8 +152,6 @@ let check_high_card (cards : card list) : hands option =
            (get_rank c1, get_rank c2, get_rank c3, get_rank c4, get_rank c5))
   | _ -> None
 
-(* returns list of all possible combinations of lists of n cards from cards. so
-   when n = 5, should get 21 combinations. *)
 let rec combinations n (cards : card list) =
   match (n, cards) with
   | 0, _ -> [ [] ]
@@ -177,7 +161,6 @@ let rec combinations n (cards : card list) =
       let no_h_combo = combinations n t in
       h_combo @ no_h_combo
 
-(* returns highest ranking hand from a list of 5 cards *)
 let evaluate_5 (cards : card list) : hands =
   match check_straight_flush cards with
   | Some sf -> sf
@@ -195,11 +178,8 @@ let evaluate_5 (cards : card list) : hands =
                   | Some hc -> hc
                   | None -> failwith "error in evaluating hand"))))
 
-(* returns list of all possible combinations of 5 cards created from a given
-   list of cards*)
 let combos_5 (cards : card list) = combinations 5 cards |> List.map evaluate_5
 
-(* returns numerical ranking corresponding to a given hand *)
 let rank_hand = function
   | StraightFlush r -> [ 9; rank_to_value r ]
   | FourOfAKind (r, k) -> [ 8; rank_to_value r; rank_to_value k ]
@@ -232,7 +212,6 @@ let rank_hand = function
         rank_to_value c5;
       ]
 
-(* compares two lists *)
 let rec compare_lists lst1 lst2 =
   match (lst1, lst2) with
   | [], [] -> 0
@@ -241,12 +220,8 @@ let rec compare_lists lst1 lst2 =
   | [], _ -> -1
   | _, [] -> 1
 
-(* compares two lists of hands *)
 let compare_hands h1 h2 = compare_lists (rank_hand h1) (rank_hand h2)
 
-(* returns best hand out of 7 given cards *)
 let evaluator (cards : card list) : hands =
   if List.length cards <> 7 then failwith "requires 7 cards"
   else combos_5 cards |> List.sort (fun h1 h2 -> compare_hands h2 h1) |> List.hd
-
-(* make mli file? *)
