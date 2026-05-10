@@ -4,6 +4,7 @@ let usage () =
   print_endline "Usage:";
   print_endline "  dune exec bin/main.exe server";
   print_endline "  dune exec bin/main.exe client";
+  print_endline "  dune exec bin/main.exe guide";
   print_endline "";
   print_endline "Optional:";
   print_endline
@@ -89,4 +90,8 @@ let () =
     match Sys.argv.(1) with
     | "server" -> run_server_from_args ()
     | "client" -> run_client_from_args ()
+    | "guide" | "rulebook" -> (
+        try Rulebook.run () with
+        | Failure msg -> Printf.eprintf "Guide error: %s\n" msg
+        | exn -> Printf.eprintf "Guide error: %s\n" (Printexc.to_string exn))
     | _ -> usage ()

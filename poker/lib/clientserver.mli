@@ -1,10 +1,12 @@
-(** tcp host process: wait for enough clients, run hands in a loop
+(** TCP host: accept [player_count] clients, then run matches in a loop.
+    After each match (someone answers “no” to another hand), stacks reset to
+    [chips] and everyone types [ready] again on the same connections.
 
-    keep [player_count] between 2–6, stacks/blinds positive.
+    Keep [player_count] between 2–6; stacks/blinds positive.
+    [host] must be dotted IPv4 for [Unix.inet_addr_of_string].
 
-    [host] needs to be dotted ipv4 we can feed to [Unix.inet_addr_of_string].
-
-    returns when folks quit or something catastrophic kills the session. *)
+    Runs until Ctrl+C in the server terminal or something catastrophic 
+    kills the session. *)
 val run_server :
   ?host:string ->
   ?port:int ->

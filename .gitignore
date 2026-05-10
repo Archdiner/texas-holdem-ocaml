@@ -1,0 +1,10 @@
+# If [dune build] is run from the repo root, artifacts land here.
+/_build/
+/_opam/
+
+.DS_Store
+
+# Coverage / bisect (also listed in poker/.gitignore for builds from poker/)
+_coverage/
+coverage/
+bisect*.coverage

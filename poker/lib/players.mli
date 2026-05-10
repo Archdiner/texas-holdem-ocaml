@@ -1,6 +1,5 @@
 (** [make_player name chips] creates a player record with placeholder hole
-    cards.
-    callers usually want [chips > 0], we don't enforce it here.
+    cards. callers usually want [chips > 0], we don't enforce it here.
 
     ends up [InTheHand] with [money_in_pot = 0]. *)
 val make_player : string -> int -> Gamestates.player

@@ -79,11 +79,15 @@ let lobby_lines name player_count =
     Printf.sprintf "Welcome, %s." name;
     Printf.sprintf "Waiting for %d total players to join." player_count;
     "";
+    "Tip: full offline rulebook & tutorial menu:";
+    "     dune exec bin/main.exe guide";
+    "";
     "Basic rules:";
     "- Each player gets two private cards.";
     "- Five community cards are dealt: flop, turn, then river.";
     "- Best five-card hand wins the pot.";
     "- Actions: fold, check, call, raise [amount].";
+    "- Shortcuts during play: f / k / c / r <chips>.";
     "- You can only check when there is no bet to call.";
     "----------------------------------------";
   ]
@@ -93,6 +97,17 @@ let ready_lines =
     "----------------------------------------";
     "All players are connected.";
     "Type ready when you are ready to begin.";
+    "----------------------------------------";
+    "READY_PROMPT";
+  ]
+
+(* After someone declines another hand, everyone reconnects in-place for a new
+   match. *)
+let rematch_ready_lines =
+  [
+    "----------------------------------------";
+    "Previous match ended — stacks reset to starting chips.";
+    "Stay connected: type ready when you want the next match.";
     "----------------------------------------";
     "READY_PROMPT";
   ]
@@ -126,6 +141,32 @@ let ends_with suffix s =
   let suffix_len = String.length suffix in
   let s_len = String.length s in
   s_len >= suffix_len && String.sub s (s_len - suffix_len) suffix_len = suffix
+
+let parse_winner_name line =
+  let prefix = "WINNER " in
+  let suffix = " wins the hand!" in
+  let lp = String.length prefix in
+  let ls = String.length suffix in
+  let len = String.length line in
+  if len >= lp + ls && String.sub line 0 lp = prefix then
+    let tail_start = len - ls in
+    if tail_start >= lp && String.sub line tail_start ls = suffix then
+      Some (String.sub line lp (tail_start - lp))
+    else None
+  else None
+
+let parse_turn_seat line =
+  let p = "TURN " in
+  if starts_with p line then Some (drop_prefix p line) else None
+
+let parse_action_broadcast line =
+  let p = "ACTION " in
+  if not (starts_with p line) then None
+  else
+    let rest = drop_prefix p line in
+    match split_words rest with
+    | actor :: action_parts -> Some (actor, String.concat " " action_parts)
+    | [] -> None
 
 let rank_of_text = function
   | "A" -> Some Ace
@@ -190,9 +231,46 @@ let cards_art cards =
 let display_card_group label cards =
   Lwt_io.printl ("\n" ^ label ^ "\n" ^ cards_art cards)
 
-let display_client_line line =
+let display_client_line ~pending_to_call line =
   if line = "YOUR_TURN" || line = "READY_PROMPT" || line = "CONTINUE_PROMPT"
   then Lwt.return_unit
+  else if starts_with "TURN_INFO " line then (
+    let raw = drop_prefix "TURN_INFO " line |> String.trim in
+    (match int_of_string_opt raw with
+    | Some n -> pending_to_call := Some n
+    | None -> ());
+    Lwt.return_unit)
+  else if line = "GAME_START" then (
+    Clientui.print_game_start ();
+    Lwt.return_unit)
+  else if line = "Hand complete." then (
+    print_newline ();
+    Lwt_io.printl (Clientui.dim ("  " ^ line)))
+  else if starts_with "WINNER " line then
+    match parse_winner_name line with
+    | Some name ->
+        Clientui.print_winner_banner name;
+        Lwt.return_unit
+    | None -> Lwt_io.printl line
+  else if starts_with "TURN " line then
+    match parse_turn_seat line with
+    | Some name ->
+        Clientui.print_turn_announce name;
+        Lwt.return_unit
+    | None -> Lwt_io.printl line
+  else if starts_with "ACTION " line then
+    match parse_action_broadcast line with
+    | Some (actor, action_text) ->
+        Clientui.print_action_notice actor action_text;
+        Lwt.return_unit
+    | None -> Lwt_io.printl line
+  else if starts_with "ERROR " line then (
+    Clientui.print_error_line (drop_prefix "ERROR " line);
+    Lwt.return_unit)
+  else if String.trim line = "Texas Hold'em Poker" then (
+    Clientui.print_title "Texas Hold'em — Lobby";
+    Lwt.return_unit)
+  else if starts_with "Available actions:" line then Lwt.return_unit
   else if starts_with "Your hand: " line then
     let text = drop_prefix "Your hand: " line in
     match parse_cards_text text with
@@ -320,6 +398,7 @@ let rec read_legal_action ?(show_context = true) conn player state =
     else Lwt.return_unit
   in
   let%lwt () = send conn prompt in
+  let%lwt () = send conn (Printf.sprintf "TURN_INFO %d" to_call) in
   let%lwt () = send conn "YOUR_TURN" in
   let%lwt line = Lwt_io.read_line conn.input in
   let line = String.trim line in
@@ -334,8 +413,8 @@ let rec read_legal_action ?(show_context = true) conn player state =
   | None ->
       let%lwt () =
         send conn
-          "ERROR Could not understand that action. Try fold, check, call, or \
-           raise 50."
+          "ERROR Could not understand that action. Try fold (f), check (k), \
+           call (c), raise 50 (r 50)."
       in
       read_legal_action ~show_context:false conn player state
   | Some action -> (
@@ -390,8 +469,8 @@ let rec wait_for_ready conn =
     let%lwt () = send conn "READY_PROMPT" in
     wait_for_ready conn
 
-let wait_for_all_ready clients =
-  let%lwt () = broadcast_many clients ready_lines in
+let wait_for_all_ready ~intro_lines clients =
+  let%lwt () = broadcast_many clients intro_lines in
   let%lwt () = Lwt_list.iter_p wait_for_ready clients in
   broadcast clients "All players are ready. Starting hand."
 
@@ -504,9 +583,11 @@ let rec run_session clients players small_blind =
     run_session clients (rotate_players players) small_blind
   else
     let%lwt () =
-      broadcast clients "At least one player chose no. Thanks for playing!"
+      broadcast clients
+        "At least one player chose no, this match is over. (Server stays up; \
+         type ready after the next prompt for a new match.)"
     in
-    broadcast clients "SESSION_OVER"
+    Lwt.return_unit
 
 let run_server ?(host = "0.0.0.0") ?(port = 5000) ?(player_count = 2)
     ?(chips = 1000) ?(small_blind = 10) () =
@@ -548,37 +629,59 @@ let run_server ?(host = "0.0.0.0") ?(port = 5000) ?(player_count = 2)
     in
     let%lwt () = wait_for_players () in
     let game_clients = !clients in
-    let%lwt () = wait_for_all_ready game_clients in
-    let players =
-      List.map (fun conn -> Players.make_player conn.name chips) game_clients
+    let rec match_loop ~first_match =
+      let intro = if first_match then ready_lines else rematch_ready_lines in
+      let%lwt () = wait_for_all_ready ~intro_lines:intro game_clients in
+      let players =
+        List.map (fun conn -> Players.make_player conn.name chips) game_clients
+      in
+      let%lwt () = run_session game_clients players small_blind in
+      match_loop ~first_match:false
     in
-    run_session game_clients players small_blind
+    let%lwt () =
+      Lwt_io.printl
+        "Tip: press Ctrl+C here to stop the server (clients will disconnect)."
+    in
+    Lwt.catch
+      (fun () -> match_loop ~first_match:true)
+      (function
+        | End_of_file ->
+            Lwt_io.eprintl
+              "A client disconnected (connection closed). Restart the server \
+               for a new table."
+        | exn -> Lwt.fail exn)
   in
   Lwt_main.run (server ())
 
 let run_client ?(host = "127.0.0.1") ?(port = 5000) name =
   let server_address = Unix.ADDR_INET (Unix.inet_addr_of_string host, port) in
   let client () =
+    let pending_to_call = ref None in
     let%lwt server_in, server_out = Lwt_io.open_connection server_address in
     let%lwt () = Lwt_io.write_line server_out ("JOIN " ^ name) in
     let rec listen () =
       let%lwt line = Lwt_io.read_line server_in in
-      let%lwt () = display_client_line line in
-      if line = "YOUR_TURN" then
-        let%lwt () = Lwt_io.print "> " in
+      let%lwt () = display_client_line ~pending_to_call line in
+      if line = "YOUR_TURN" then (
+        let to_call = Option.value ~default:0 !pending_to_call in
+        pending_to_call := None;
+        Clientui.print_your_move_panel ~to_call;
+        Clientui.print_prompt_glyphs ();
         let%lwt action = Lwt_io.read_line Lwt_io.stdin in
         let%lwt () = Lwt_io.write_line server_out ("ACTION " ^ action) in
-        listen ()
-      else if line = "READY_PROMPT" then
-        let%lwt () = Lwt_io.print "> " in
+        listen ())
+      else if line = "READY_PROMPT" then (
+        Clientui.print_ready_banner ();
+        Clientui.print_prompt_glyphs ();
         let%lwt ready = Lwt_io.read_line Lwt_io.stdin in
         let%lwt () = Lwt_io.write_line server_out ready in
-        listen ()
-      else if line = "CONTINUE_PROMPT" then
-        let%lwt () = Lwt_io.print "> " in
+        listen ())
+      else if line = "CONTINUE_PROMPT" then (
+        Clientui.print_continue_banner ();
+        Clientui.print_prompt_glyphs ();
         let%lwt answer = Lwt_io.read_line Lwt_io.stdin in
         let%lwt () = Lwt_io.write_line server_out answer in
-        listen ()
+        listen ())
       else if line = "SESSION_OVER" then Lwt.return_unit
       else listen ()
     in

@@ -129,10 +129,10 @@ let parse_action (input : string) : player_action option =
     |> List.filter (fun s -> s <> "")
   in
   match words with
-  | [ "fold" ] -> Some Fold
-  | [ "check" ] -> Some Check
-  | [ "call" ] -> Some Call
-  | [ "raise"; amount ] -> (
+  | [ "fold" ] | [ "f" ] -> Some Fold
+  | [ "check" ] | [ "k" ] | [ "ch" ] -> Some Check
+  | [ "call" ] | [ "c" ] -> Some Call
+  | [ "raise"; amount ] | [ "r"; amount ] -> (
       match int_of_string_opt amount with
       | Some n when n > 0 -> Some (Raise n)
       | _ -> None)
@@ -145,7 +145,7 @@ let rec prompt_action () : player_action =
   | Some action -> action
   | None ->
       print_endline
-        "Invalid action. Try examples like: fold, call, check, raise 50";
+        "Invalid action. Try: fold (f), check (k), call (c), raise 50 (r 50)";
       prompt_action ()
 
 let display_turn (state : gamestate) (player : player) : unit =

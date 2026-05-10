@@ -5,13 +5,13 @@ open Gamestates
 let make_card rank suit = { rank; suit }
 let card_to_tuple (c : card) = (c.rank, c.suit)
 
-(** [compareCards c1 c2] compares two cards for structural equality. *)
+(* [compareCards c1 c2] compares two cards for structural equality. *)
 let compareCards c1 c2 = c1 = c2
 
-(** [compareCardLists l1 l2] compares two card lists for equality. *)
+(* [compareCardLists l1 l2] compares two card lists for equality. *)
 let compareCardLists l1 l2 = l1 = l2
 
-(** [printerCard c] prints a card for OUnit error messages. *)
+(* [printerCard c] prints a card for OUnit error messages. *)
 let printerCard (c : card) =
   let rank =
     match c.rank with
@@ -38,7 +38,7 @@ let printerCard (c : card) =
   in
   "(" ^ rank ^ suit ^ ")"
 
-(** [printerCardList cards] prints card lists for OUnit messages. *)
+(* [printerCardList cards] prints card lists for OUnit messages. *)
 let printerCardList cards =
   "[" ^ String.concat "; " (List.map printerCard cards) ^ "]"
 
@@ -89,10 +89,10 @@ let rigged_seeded_deck seed =
   let base = Cardgenerator.createDeck () |> Cardgenerator.shuffle ~seed in
   scripted @ List.filter (fun c -> not (List.mem c scripted)) base
 
-(** [printerHand h] prints evaluator hands for OUnit error messages. *)
+(* [printerHand h] prints evaluator hands for OUnit error messages. *)
 let printerHand = string_of_hand
 
-(** [printer_result_state r] renders betting-engine results for failures. *)
+(* [printer_result_state r] renders betting-engine results for failures. *)
 let printer_result_state =
   let printer_state (s : gamestate) =
     Printf.sprintf "pot=%d bet=%d street=%s players=%d" s.pot s.current_bet
@@ -225,7 +225,7 @@ let test_seeded_deal_flow_and_showdown_evaluation _ =
   assert_bool "player 1 should beat player 2"
     (Handevaluator.compare_hands p1_hand p2_hand > 0)
 
-(** --- cardgenerator edge cases --- *)
+(* --- cardgenerator edge cases --- *)
 
 let test_cardgenerator_draw_empty_deck _ =
   assert_equal None (Cardgenerator.draw []) ~printer:(function
@@ -276,7 +276,7 @@ let test_cardgenerator_draw_one_card _ =
       assert_bool "still unique full minus one" (unique_cards rest = 51);
       ignore c
 
-(** --- gamerunning branches --- *)
+(* --- gamerunning branches --- *)
 
 let test_apply_player_action_fold _ =
   let state =
@@ -414,7 +414,7 @@ let test_go_to_next_street_resets_contribution _ =
     (fun p -> assert_equal 0 p.money_in_pot ~printer:string_of_int)
     state'.players
 
-(** --- handevaluator categories --- *)
+(* --- handevaluator categories --- *)
 
 let test_handevaluator_requires_seven_cards _ =
   assert_raises (Failure "requires 7 cards") (fun () ->

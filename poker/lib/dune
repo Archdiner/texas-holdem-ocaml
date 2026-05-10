@@ -7,7 +7,9 @@
   handevaluator
   clientserver
   interface
-  cardgenerator)
+  cardgenerator
+  clientui
+  rulebook)
  (libraries lwt.unix)
  (instrumentation
   (backend bisect_ppx))
