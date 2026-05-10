@@ -9,7 +9,6 @@ group:
   - name: Jacob Green
     netid: jg2578
 
-
 pm:
   name: Xinrui Liu
   netid: xl894
@@ -17,10 +16,17 @@ pm:
 publish: false
 title: "Texas Hold'em CLI in OCaml"
 git-repo: "git@github.coecis.cornell.edu:jg2578/3110finalproject-.git"
-demo-video-url: "https://youtu.be/QCkpvXOndOE"
+demo-video-url: "https://youtu.be/rbh2qsf4KnA"
 desc: >
-  Team Poker is a command line Texas Hold'em game built in OCaml.
-  Players can run a full hand with setup prompts, betting actions, community card
-  reveals and overall allows the users to play a local multiplayer game of poker.
-  Our MS2 goal is a stable and user-visible game loop that demonstrates clear value
-  to players and gives us a solid foundation for broader gameplay improvements in MS3.
+  Team Poker is a networked Texas Hold'em game written from scratch in OCaml.
+  A single TCP server hosts a table of two to six players, each running a
+  terminal client that joins over the network. The server deals shuffled
+  decks, posts blinds, runs the preflop / flop / turn / river streets,
+  enforces every betting rule (fold, check, call, raise) with friendly error
+  messages, evaluates seven-card showdowns with a full Texas Hold'em hand
+  ranker, awards pots, rotates the button between hands, and resets stacks
+  for back-to-back matches without dropping connections. Clients render the
+  table, hole cards, and community cards as colored ASCII art and are guided
+  through their move with shortcut commands (f / k / c / r N). An offline
+  arrow-key rulebook (`dune exec bin/main.exe guide`) walks new players
+  through the game step by step.

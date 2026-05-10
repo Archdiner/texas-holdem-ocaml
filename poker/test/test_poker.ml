@@ -2,6 +2,16 @@ open OUnit2
 open Poker
 open Gamestates
 
+let printer_opt_string = function
+  | None -> "None"
+  | Some s -> Printf.sprintf "Some(%S)" s
+
+let printer_pair_string_string (a, b) = Printf.sprintf "(%S, %S)" a b
+
+let printer_opt_cards = function
+  | None -> "None"
+  | Some cs -> Printf.sprintf "Some(%d cards)" (List.length cs)
+
 let make_card rank suit = { rank; suit }
 let card_to_tuple (c : card) = (c.rank, c.suit)
 
@@ -573,6 +583,565 @@ let test_handevaluator_compare_hands_tie _ =
   let h = Handevaluator.HighCard (Ace, King, Queen, Jack, Nine) in
   assert_equal 0 (Handevaluator.compare_hands h h) ~printer:string_of_int
 
+(* --- interface --- *)
+
+let test_interface_parse_action_variants _ =
+  assert_equal (Some Fold) (Interface.parse_action "  FOLD  ")
+    ~printer:(function
+    | None -> "none"
+    | Some a -> Interface.str_of_player_action a);
+  assert_equal (Some Check) (Interface.parse_action "k") ~printer:(function
+    | None -> "none"
+    | Some a -> Interface.str_of_player_action a);
+  assert_equal (Some Call) (Interface.parse_action "c") ~printer:(function
+    | None -> "none"
+    | Some a -> Interface.str_of_player_action a);
+  assert_equal (Some (Raise 50)) (Interface.parse_action "r 50")
+    ~printer:(function
+    | None -> "none"
+    | Some a -> Interface.str_of_player_action a);
+  assert_equal None (Interface.parse_action "raise 0") ~printer:(function
+    | None -> "none"
+    | Some a -> Interface.str_of_player_action a);
+  assert_equal None (Interface.parse_action "nope") ~printer:(function
+    | None -> "none"
+    | Some a -> Interface.str_of_player_action a)
+
+let test_interface_strings_and_card_art _ =
+  assert_equal "♥" (Interface.str_of_suit Heart) ~printer:Fun.id;
+  assert_equal "10" (Interface.str_of_rank Ten) ~printer:Fun.id;
+  assert_equal "Preflop" (Interface.str_of_action Preflop) ~printer:Fun.id;
+  assert_equal "fold" (Interface.str_of_player_action Fold) ~printer:Fun.id;
+  assert_equal "Folded" (Interface.str_of_player_state Folded) ~printer:Fun.id;
+  let lines = Interface.card_lines (make_card Ace Heart) in
+  assert_equal 7 (List.length lines) ~printer:string_of_int;
+  assert_bool "rank A appears in ASCII card"
+    (List.exists (fun line -> String.contains line 'A') lines)
+
+(* --- players --- *)
+
+let test_players_make_and_blinds _ =
+  let p = Players.make_player "pat" 500 in
+  assert_equal "pat" p.name ~printer:Fun.id;
+  assert_equal 500 p.chips ~printer:string_of_int;
+  let holes =
+    [
+      (make_card Ace Heart, make_card Ace Spade);
+      (make_card King Heart, make_card King Spade);
+    ]
+  in
+  let seated =
+    [ Players.make_player "sb" 100; Players.make_player "bb" 100 ] |> fun ps ->
+    Players.set_hole_cards ps holes
+  in
+  let state =
+    {
+      players = seated;
+      pot = 0;
+      action = Preflop;
+      public_cards = [];
+      small_blind = 10;
+      current_bet = 0;
+    }
+  in
+  let after = Players.post_blinds state in
+  assert_equal 30 after.pot ~printer:string_of_int;
+  assert_equal 20 after.current_bet ~printer:string_of_int
+
+let test_players_active_players_filters_folded _ =
+  let state =
+    alice_bob_fixture ~alice_chips:100 ~bob_chips:100 ~pot:0 ~current_bet:0
+      ~alice_pot:0 ~bob_pot:0
+  in
+  let alice = List.hd state.players in
+  match Gamerunning.apply_player_action alice Fold state with
+  | Error msg -> assert_failure msg
+  | Ok state' ->
+      assert_equal 1
+        (List.length (Players.active_players state'))
+        ~printer:string_of_int
+
+let test_players_post_blinds_errors _ =
+  assert_raises (Failure "no players") (fun () ->
+      ignore
+        (Players.post_blinds
+           {
+             players = [];
+             pot = 0;
+             action = Preflop;
+             public_cards = [];
+             small_blind = 10;
+             current_bet = 0;
+           }));
+  assert_raises (Failure "one player") (fun () ->
+      ignore
+        (Players.post_blinds
+           {
+             players = [ Players.make_player "solo" 100 ];
+             pot = 0;
+             action = Preflop;
+             public_cards = [];
+             small_blind = 10;
+             current_bet = 0;
+           }))
+
+(* --- server wire-format helpers --- *)
+
+let test_server_helpers_join_trim_and_words _ =
+  assert_equal "Ada"
+    (Server_helpers.trim_join_prefix "JOIN Ada")
+    ~printer:Fun.id;
+  assert_equal "bob" (Server_helpers.trim_join_prefix "  bob  ") ~printer:Fun.id;
+  assert_equal [ "a"; "b" ]
+    (Server_helpers.split_words "  a   b  ")
+    ~printer:(String.concat ",")
+
+let test_server_helpers_sockaddr_and_inet_line _ =
+  let addr = Unix.ADDR_INET (Unix.inet_addr_of_string "127.0.0.1", 5000) in
+  assert_equal "127.0.0.1:5000"
+    (Server_helpers.string_of_sockaddr addr)
+    ~printer:Fun.id;
+  assert_equal (Some "10.0.0.2")
+    (Server_helpers.first_ipv4_token "    inet 10.0.0.2 netmask 0xffffff00")
+    ~printer:printer_opt_string;
+  assert_equal None
+    (Server_helpers.first_ipv4_token "ether 00:11:22")
+    ~printer:printer_opt_string
+
+let test_server_helpers_parse_broadcasts _ =
+  assert_equal (Some "ZZ")
+    (Server_helpers.parse_winner_name "WINNER ZZ wins the hand!")
+    ~printer:printer_opt_string;
+  assert_equal None
+    (Server_helpers.parse_winner_name "WINNER broken")
+    ~printer:printer_opt_string;
+  assert_equal (Some "ann")
+    (Server_helpers.parse_turn_seat "TURN ann")
+    ~printer:printer_opt_string;
+  assert_equal
+    (Some ("ann", "raise 10"))
+    (Server_helpers.parse_action_broadcast "ACTION ann raise 10")
+    ~printer:(fun x ->
+      match x with
+      | None -> "None"
+      | Some pr -> printer_pair_string_string pr)
+
+let test_server_helpers_card_tokens _ =
+  let ah = make_card Ace Heart in
+  assert_equal "A♥" (Server_helpers.card_text ah) ~printer:Fun.id;
+  assert_equal (Some [])
+    (Server_helpers.parse_cards_text "(none)")
+    ~printer:printer_opt_cards;
+  match Server_helpers.parse_cards_text "A♥ K♠" with
+  | None -> assert_failure "expected two cards"
+  | Some cards ->
+      assert_equal 2 (List.length cards) ~printer:string_of_int;
+      let c0 = List.hd cards in
+      assert_equal Ace c0.rank ~printer:Interface.str_of_rank
+
+let test_server_helpers_rank_suit_text _ =
+  assert_equal (Some Queen) (Server_helpers.rank_of_text "Q") ~printer:(function
+    | None -> "none"
+    | Some r -> Interface.str_of_rank r);
+  assert_equal None (Server_helpers.rank_of_text "Z") ~printer:(function
+    | None -> "none"
+    | Some r -> Interface.str_of_rank r);
+  assert_equal (Some Heart) (Server_helpers.suit_of_text "♥") ~printer:(function
+    | None -> "none"
+    | Some _ -> "some");
+  assert_equal None (Server_helpers.suit_of_text "H") ~printer:(function
+    | None -> "none"
+    | Some _ -> "some")
+
+let test_server_helpers_prefix_helpers _ =
+  assert_bool "starts" (Server_helpers.starts_with "ab" "abcd");
+  assert_bool "ends" (Server_helpers.ends_with "cd" "abcd");
+  assert_equal "cd" (Server_helpers.drop_prefix "ab" "abcd") ~printer:Fun.id
+
+let test_server_helpers_award_and_showdown _ =
+  let board =
+    [
+      make_card Two Diamond;
+      make_card Three Diamond;
+      make_card Four Diamond;
+      make_card Five Diamond;
+      make_card Six Diamond;
+    ]
+  in
+  let alice =
+    {
+      name = "alice";
+      chips = 50;
+      hole_cards = (make_card Ace Heart, make_card Ace Spade);
+      state = InTheHand;
+      money_in_pot = 0;
+    }
+  in
+  let bob =
+    {
+      name = "bob";
+      chips = 50;
+      hole_cards = (make_card King Heart, make_card King Spade);
+      state = InTheHand;
+      money_in_pot = 0;
+    }
+  in
+  let state =
+    {
+      players = [ alice; bob ];
+      pot = 120;
+      action = River;
+      public_cards = board;
+      small_blind = 10;
+      current_bet = 0;
+    }
+  in
+  let winner = Server_helpers.pick_showdown_winner state in
+  assert_equal "alice" winner.name ~printer:Fun.id;
+  let paid = Server_helpers.award_pot_to state winner in
+  assert_equal 0 paid.pot ~printer:string_of_int;
+  let alice' = List.find (fun (p : player) -> p.name = "alice") paid.players in
+  assert_equal 170 alice'.chips ~printer:string_of_int
+
+let test_server_helpers_rotate_and_reset _ =
+  assert_equal [ 2; 3; 1 ]
+    (Server_helpers.rotate_players [ 1; 2; 3 ])
+    ~printer:(fun lst -> String.concat "," (List.map string_of_int lst));
+  let p = Players.make_player "x" 10 in
+  let folded = { p with state = Folded; money_in_pot = 25 } in
+  let again = Server_helpers.reset_player_for_hand folded in
+  assert_equal InTheHand again.state ~printer:(function
+    | Folded -> "folded"
+    | InTheHand -> "in hand");
+  assert_equal 0 again.money_in_pot ~printer:string_of_int
+
+let test_server_helpers_deal_or_fail _ =
+  assert_raises
+    (Invalid_argument
+       "deck ran out while dealing community cards (unexpected for a standard \
+        Hold'em hand)") (fun () ->
+      ignore (Server_helpers.deal_or_fail (fun _ -> None) []));
+  let drawn, rest =
+    Server_helpers.deal_or_fail
+      (function
+        | h :: t -> Some ([ h ], t)
+        | [] -> None)
+      [ 1; 2; 3 ]
+  in
+  assert_equal [ 1 ] drawn ~printer:(fun lst ->
+      String.concat "," (List.map string_of_int lst));
+  assert_equal [ 2; 3 ] rest ~printer:(fun lst ->
+      String.concat "," (List.map string_of_int lst))
+
+let test_server_helpers_players_queues_and_lines _ =
+  let state =
+    alice_bob_fixture ~alice_chips:80 ~bob_chips:100 ~pot:40 ~current_bet:20
+      ~alice_pot:10 ~bob_pot:20
+  in
+  assert_bool "alice needs to call"
+    (List.mem "alice" (Server_helpers.players_needed_to_call state));
+  let names = Server_helpers.active_player_names state in
+  assert_bool "both active can act"
+    (List.mem "alice" names && List.mem "bob" names);
+  match Server_helpers.find_player state "bob" with
+  | None -> assert_failure "bob missing"
+  | Some bob ->
+      let line = Server_helpers.private_hand_line bob in
+      assert_bool "hand line tags cards"
+        (Server_helpers.starts_with "Your hand:" line);
+      let lines = Server_helpers.state_lines state in
+      assert_bool "state header" (List.mem "Table" lines);
+      assert_bool "mentions alice public row"
+        (List.exists (Server_helpers.starts_with "alice's chips:") lines)
+
+let test_server_helpers_cards_art_nonempty _ =
+  let art =
+    Server_helpers.cards_art [ make_card Ten Heart; make_card Two Club ]
+  in
+  assert_bool "art has newlines" (String.contains art '\n');
+  assert_bool "art has card border" (String.contains art '+')
+
+let test_server_helpers_lobby_snippet _ =
+  let lines = Server_helpers.lobby_lines "dana" 3 in
+  assert_bool "welcome"
+    (List.exists (Server_helpers.starts_with "Welcome, dana") lines);
+  assert_bool "mentions guide"
+    (List.exists (String.equal "     dune exec bin/main.exe guide") lines)
+
+(* --- rulebook data --- *)
+
+let test_rulebook_data_shapes _ =
+  assert_equal 7 Rulebook_data.section_count ~printer:string_of_int;
+  assert_equal 7 (Array.length Rulebook_data.titles) ~printer:string_of_int;
+  assert_bool "intro non-empty" (List.length Rulebook_data.section_intro > 5);
+  assert_bool "flow mentions SHOWDOWN"
+    (List.exists
+       (String.starts_with ~prefix:"SHOWDOWN")
+       Rulebook_data.section_flow);
+  let h1, h2 = Rulebook_data.sample_hole () in
+  assert_equal Ace h1.rank ~printer:Interface.str_of_rank;
+  assert_equal Ace h2.rank ~printer:Interface.str_of_rank;
+  assert_equal 3
+    (List.length (Rulebook_data.sample_flop ()))
+    ~printer:string_of_int;
+  assert_bool "blinds section" (List.length Rulebook_data.section_blinds > 0);
+  assert_bool "actions section" (List.length Rulebook_data.section_actions > 0);
+  assert_bool "rankings section" (List.length Rulebook_data.section_rankings > 0);
+  assert_bool "client section" (List.length Rulebook_data.section_client > 0)
+
+(* [Clientserver] and [Rulebook] are TTY/Lwt-driven entry points whose behavior
+   cannot be exercised without real sockets or a controlling terminal, so they
+   are not invoked from this test suite. The pure helpers that previously lived
+   in [Clientserver] have been factored into [Server_helpers] (covered above)
+   and [Rulebook_data]. *)
+
+(* --- clientui styling --- *)
+
+let with_redirected_stdout f =
+  let saved = Unix.dup Unix.stdout in
+  let saved_err = Unix.dup Unix.stderr in
+  let null = Unix.openfile "/dev/null" [ Unix.O_WRONLY ] 0o644 in
+  Unix.dup2 null Unix.stdout;
+  Unix.dup2 null Unix.stderr;
+  let finally () =
+    flush stdout;
+    flush stderr;
+    Unix.dup2 saved Unix.stdout;
+    Unix.dup2 saved_err Unix.stderr;
+    Unix.close saved;
+    Unix.close saved_err;
+    Unix.close null
+  in
+  Fun.protect ~finally f
+
+let test_clientui_escape_wrappers _ =
+  let s = Clientui.bold "hi" in
+  assert_bool "bold adds ansi" (String.length s > 2);
+  assert_bool "green colors"
+    (String.length (Clientui.green "x") > String.length "x");
+  assert_bool "amber colors"
+    (String.length (Clientui.amber "x") > String.length "x");
+  assert_bool "coral colors"
+    (String.length (Clientui.coral "x") > String.length "x");
+  assert_bool "ice colors" (String.length (Clientui.ice "x") > String.length "x");
+  assert_bool "lavender colors"
+    (String.length (Clientui.lavender "x") > String.length "x");
+  assert_bool "dim wraps" (String.length (Clientui.dim "x") > String.length "x")
+
+let test_clientui_print_helpers_run _ =
+  with_redirected_stdout (fun () ->
+      Clientui.print_blank ();
+      Clientui.print_rule ();
+      Clientui.print_rule ~width:20 ();
+      Clientui.print_title "title";
+      Clientui.print_subtitle "sub";
+      Clientui.print_bullet "bul";
+      Clientui.print_kv "k" "v";
+      Clientui.print_game_start ();
+      Clientui.print_turn_announce "alice";
+      Clientui.print_action_notice "alice" "raise 50";
+      Clientui.print_winner_banner "alice";
+      Clientui.print_error_line "boom";
+      Clientui.print_your_move_panel ~to_call:0;
+      Clientui.print_your_move_panel ~to_call:30;
+      Clientui.print_ready_banner ();
+      Clientui.print_continue_banner ();
+      Clientui.print_prompt_glyphs ());
+  assert_bool "print helpers ran without raising" true
+
+(* --- interface display helpers --- *)
+
+let test_interface_display_helpers _ =
+  let alice =
+    {
+      name = "alice";
+      chips = 100;
+      hole_cards = (make_card Ace Heart, make_card King Diamond);
+      state = InTheHand;
+      money_in_pot = 0;
+    }
+  in
+  let bob =
+    {
+      name = "bob";
+      chips = 80;
+      hole_cards = (make_card Two Club, make_card Three Spade);
+      state = Folded;
+      money_in_pot = 0;
+    }
+  in
+  let state =
+    {
+      players = [ alice; bob ];
+      pot = 0;
+      action = Flop;
+      public_cards = [ make_card Queen Heart ];
+      small_blind = 10;
+      current_bet = 0;
+    }
+  in
+  with_redirected_stdout (fun () ->
+      Interface.display_cards [];
+      Interface.display_cards [ make_card Ace Heart ];
+      Interface.draw_card "card:" (make_card King Spade);
+      Interface.draw_cards "two:" [ make_card Two Heart; make_card Three Club ];
+      Interface.draw_flop [ make_card Ace Heart ];
+      Interface.draw_turn (make_card Five Diamond);
+      Interface.draw_river (make_card Six Club);
+      Interface.display_hole_cards alice;
+      Interface.display_public_cards state;
+      Interface.display_public_cards { state with public_cards = [] };
+      Interface.display_players state.players;
+      Interface.display_game_state state;
+      Interface.display_turn state alice;
+      Interface.win alice;
+      let s = Interface.str_of_card (make_card Jack Diamond) in
+      ignore (String.length s));
+  assert_equal "raise 25"
+    (Interface.str_of_player_action (Raise 25))
+    ~printer:Fun.id;
+  assert_equal "Flop" (Interface.str_of_action Flop) ~printer:Fun.id;
+  assert_equal "In hand"
+    (Interface.str_of_player_state InTheHand)
+    ~printer:Fun.id
+
+let test_interface_paint_suit_branches _ =
+  let red = Interface.paint_suit (make_card Ace Heart) "x" in
+  let red_d = Interface.paint_suit (make_card Ace Diamond) "x" in
+  let black_s = Interface.paint_suit (make_card Ace Spade) "x" in
+  let black_c = Interface.paint_suit (make_card Ace Club) "x" in
+  List.iter
+    (fun s -> assert_bool "paint_suit wraps" (String.length s > 1))
+    [ red; red_d; black_s; black_c ]
+
+(* --- server_helpers extra branches --- *)
+
+let test_server_helpers_parse_card_token_failures _ =
+  assert_equal None (Server_helpers.parse_card_token "ZZ") ~printer:(function
+    | None -> "none"
+    | Some _ -> "some");
+  assert_equal None (Server_helpers.parse_card_token "5X") ~printer:(function
+    | None -> "none"
+    | Some _ -> "some");
+  assert_equal None
+    (Server_helpers.parse_cards_text "garbage")
+    ~printer:printer_opt_cards
+
+let test_server_helpers_parse_action_broadcast_empty _ =
+  assert_equal None (Server_helpers.parse_action_broadcast "OTHER abc")
+    ~printer:(function
+    | None -> "None"
+    | Some pr -> printer_pair_string_string pr);
+  assert_equal None (Server_helpers.parse_action_broadcast "ACTION ")
+    ~printer:(function
+    | None -> "None"
+    | Some pr -> printer_pair_string_string pr)
+
+let test_server_helpers_player_public_text _ =
+  let p =
+    {
+      name = "ann";
+      chips = 100;
+      hole_cards = (make_card Ace Heart, make_card King Diamond);
+      state = InTheHand;
+      money_in_pot = 5;
+    }
+  in
+  let line = Server_helpers.player_public_text p in
+  assert_bool "mentions name" (Server_helpers.starts_with "ann" line);
+  assert_bool "mentions chips" (Server_helpers.ends_with "In hand" line)
+
+let test_server_helpers_hand_score_and_pick_solo _ =
+  let board =
+    [
+      make_card Two Diamond;
+      make_card Three Diamond;
+      make_card Four Heart;
+      make_card Five Spade;
+      make_card Seven Club;
+    ]
+  in
+  let solo =
+    {
+      name = "solo";
+      chips = 100;
+      hole_cards = (make_card Ace Heart, make_card King Diamond);
+      state = InTheHand;
+      money_in_pot = 0;
+    }
+  in
+  let state =
+    {
+      players = [ solo ];
+      pot = 50;
+      action = River;
+      public_cards = board;
+      small_blind = 10;
+      current_bet = 0;
+    }
+  in
+  let _ = Server_helpers.hand_score state solo in
+  let w = Server_helpers.pick_showdown_winner state in
+  assert_equal "solo" w.name ~printer:Fun.id
+
+let test_server_helpers_no_active_showdown_raises _ =
+  let folded =
+    {
+      name = "x";
+      chips = 0;
+      hole_cards = (make_card Ace Heart, make_card King Diamond);
+      state = Folded;
+      money_in_pot = 0;
+    }
+  in
+  let state =
+    {
+      players = [ folded ];
+      pot = 0;
+      action = River;
+      public_cards = [];
+      small_blind = 10;
+      current_bet = 0;
+    }
+  in
+  assert_raises
+    (Invalid_argument
+       "showdown reached with zero active players (should have ended earlier)")
+    (fun () -> ignore (Server_helpers.pick_showdown_winner state))
+
+let test_server_helpers_turn_river_step _ =
+  let deck = Cardgenerator.createDeck () in
+  (match Server_helpers.turn_step deck with
+  | None -> assert_failure "turn_step from full deck must succeed"
+  | Some (cards, rest) ->
+      assert_equal 1 (List.length cards) ~printer:string_of_int;
+      assert_equal 50 (List.length rest) ~printer:string_of_int);
+  match Server_helpers.river_step deck with
+  | None -> assert_failure "river_step from full deck must succeed"
+  | Some (cards, rest) ->
+      assert_equal 1 (List.length cards) ~printer:string_of_int;
+      assert_equal 50 (List.length rest) ~printer:string_of_int
+
+let test_server_helpers_drop_prefix_full _ =
+  assert_equal "" (Server_helpers.drop_prefix "abc" "abc") ~printer:Fun.id;
+  assert_bool "starts_with empty" (Server_helpers.starts_with "" "anything");
+  assert_bool "starts_with miss" (not (Server_helpers.starts_with "xyz" "abc"));
+  assert_bool "ends_with miss" (not (Server_helpers.ends_with "xyz" "abc"))
+
+(* --- gamerunning amount_to_call --- *)
+
+let test_gamerunning_amount_to_call _ =
+  let state =
+    alice_bob_fixture ~alice_chips:100 ~bob_chips:100 ~pot:30 ~current_bet:20
+      ~alice_pot:5 ~bob_pot:20
+  in
+  let alice = List.hd state.players in
+  let bob = List.nth state.players 1 in
+  assert_equal 15
+    (Gamerunning.amount_to_call alice state)
+    ~printer:string_of_int;
+  assert_equal 0 (Gamerunning.amount_to_call bob state) ~printer:string_of_int
+
 let suite =
   "poker_core_seeded_tests"
   >::: [
@@ -633,6 +1202,53 @@ let suite =
          >:: test_deal_hole_cards_round_robin_from_seeded_deck;
          "seeded_deal_flow_and_showdown_evaluation"
          >:: test_seeded_deal_flow_and_showdown_evaluation;
+         "interface_parse_action_variants"
+         >:: test_interface_parse_action_variants;
+         "interface_strings_and_card_art"
+         >:: test_interface_strings_and_card_art;
+         "players_make_and_blinds" >:: test_players_make_and_blinds;
+         "players_active_players_filters_folded"
+         >:: test_players_active_players_filters_folded;
+         "players_post_blinds_errors" >:: test_players_post_blinds_errors;
+         "server_helpers_join_trim_and_words"
+         >:: test_server_helpers_join_trim_and_words;
+         "server_helpers_sockaddr_and_inet_line"
+         >:: test_server_helpers_sockaddr_and_inet_line;
+         "server_helpers_parse_broadcasts"
+         >:: test_server_helpers_parse_broadcasts;
+         "server_helpers_card_tokens" >:: test_server_helpers_card_tokens;
+         "server_helpers_rank_suit_text" >:: test_server_helpers_rank_suit_text;
+         "server_helpers_prefix_helpers" >:: test_server_helpers_prefix_helpers;
+         "server_helpers_award_and_showdown"
+         >:: test_server_helpers_award_and_showdown;
+         "server_helpers_rotate_and_reset"
+         >:: test_server_helpers_rotate_and_reset;
+         "server_helpers_deal_or_fail" >:: test_server_helpers_deal_or_fail;
+         "server_helpers_players_queues_and_lines"
+         >:: test_server_helpers_players_queues_and_lines;
+         "server_helpers_cards_art_nonempty"
+         >:: test_server_helpers_cards_art_nonempty;
+         "server_helpers_lobby_snippet" >:: test_server_helpers_lobby_snippet;
+         "rulebook_data_shapes" >:: test_rulebook_data_shapes;
+         "clientui_escape_wrappers" >:: test_clientui_escape_wrappers;
+         "clientui_print_helpers_run" >:: test_clientui_print_helpers_run;
+         "interface_display_helpers" >:: test_interface_display_helpers;
+         "interface_paint_suit_branches" >:: test_interface_paint_suit_branches;
+         "server_helpers_parse_card_token_failures"
+         >:: test_server_helpers_parse_card_token_failures;
+         "server_helpers_parse_action_broadcast_empty"
+         >:: test_server_helpers_parse_action_broadcast_empty;
+         "server_helpers_player_public_text"
+         >:: test_server_helpers_player_public_text;
+         "server_helpers_hand_score_and_pick_solo"
+         >:: test_server_helpers_hand_score_and_pick_solo;
+         "server_helpers_no_active_showdown_raises"
+         >:: test_server_helpers_no_active_showdown_raises;
+         "server_helpers_turn_river_step"
+         >:: test_server_helpers_turn_river_step;
+         "server_helpers_drop_prefix_full"
+         >:: test_server_helpers_drop_prefix_full;
+         "gamerunning_amount_to_call" >:: test_gamerunning_amount_to_call;
        ]
 
 let () = run_test_tt_main suite

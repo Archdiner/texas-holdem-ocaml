@@ -1,15 +1,17 @@
 (library
  (name poker)
  (modules
-  gamestates
-  gamerunning
-  players
-  handevaluator
-  clientserver
-  interface
   cardgenerator
   clientui
-  rulebook)
+  clientserver
+  gamestates
+  gamerunning
+  handevaluator
+  interface
+  players
+  rulebook
+  rulebook_data
+  server_helpers)
  (libraries lwt.unix)
  (instrumentation
   (backend bisect_ppx))
