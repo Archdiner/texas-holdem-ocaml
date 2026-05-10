@@ -145,6 +145,7 @@ let alice_bob_fixture ~alice_chips ~bob_chips ~pot ~current_bet ~alice_pot
     public_cards = [];
     small_blind = 10;
     current_bet;
+    dealer_index = 0;
   }
 
 let test_apply_player_action_illegal_check_when_facing_bet _ =
@@ -404,6 +405,7 @@ let test_round_done_true_when_no_one_can_act _ =
       public_cards = [];
       small_blind = 10;
       current_bet = 10;
+      dealer_index = 0;
     }
   in
   assert_bool "nobody can act ends street" (Gamerunning.round_done state)
@@ -642,6 +644,7 @@ let test_players_make_and_blinds _ =
       public_cards = [];
       small_blind = 10;
       current_bet = 0;
+      dealer_index = 0;
     }
   in
   let after = Players.post_blinds state in
@@ -672,7 +675,9 @@ let test_players_post_blinds_errors _ =
              public_cards = [];
              small_blind = 10;
              current_bet = 0;
+             dealer_index = 0;
            }));
+
   assert_raises (Failure "one player") (fun () ->
       ignore
         (Players.post_blinds
@@ -683,6 +688,7 @@ let test_players_post_blinds_errors _ =
              public_cards = [];
              small_blind = 10;
              current_bet = 0;
+             dealer_index = 0;
            }))
 
 (* --- server wire-format helpers --- *)
@@ -794,6 +800,7 @@ let test_server_helpers_award_and_showdown _ =
       public_cards = board;
       small_blind = 10;
       current_bet = 0;
+      dealer_index = 0;
     }
   in
   let winner = Server_helpers.pick_showdown_winner state in
@@ -978,6 +985,7 @@ let test_interface_display_helpers _ =
       public_cards = [ make_card Queen Heart ];
       small_blind = 10;
       current_bet = 0;
+      dealer_index = 0;
     }
   in
   with_redirected_stdout (fun () ->
@@ -1078,6 +1086,7 @@ let test_server_helpers_hand_score_and_pick_solo _ =
       public_cards = board;
       small_blind = 10;
       current_bet = 0;
+      dealer_index = 0;
     }
   in
   let _ = Server_helpers.hand_score state solo in
@@ -1102,6 +1111,7 @@ let test_server_helpers_no_active_showdown_raises _ =
       public_cards = [];
       small_blind = 10;
       current_bet = 0;
+      dealer_index = 0;
     }
   in
   assert_raises

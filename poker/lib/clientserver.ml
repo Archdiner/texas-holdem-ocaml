@@ -245,12 +245,13 @@ let run_hand clients players small_blind =
       public_cards = [];
       small_blind;
       current_bet = 0;
+      dealer_index = 0;
     }
     |> Players.post_blinds
   in
   let%lwt () = broadcast clients "GAME_START" in
   let%lwt state, winner =
-    betting_round clients state (active_player_names state)
+    betting_round clients state (Gamerunning.action_order state)
   in
   let streets =
     [ (Flop, Cardgenerator.dealFlop); (Turn, turn_step); (River, river_step) ]

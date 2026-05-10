@@ -92,3 +92,21 @@ let go_to_next_street (state : gamestate) (action : action) : gamestate =
     players =
       List.map (fun player -> { player with money_in_pot = 0 }) state.players;
   }
+
+let action_order (state : gamestate) =
+  let players = state.players in
+  let n = List.length players in
+  let start_offset =
+    match state.action with
+    | Preflop -> 3
+    | _ -> 1
+  in
+  let start = (state.dealer_index + start_offset) mod n in
+  let arr = Array.of_list players in
+  let rotated =
+    Array.to_list
+      (Array.append (Array.sub arr start (n - start)) (Array.sub arr 0 start))
+  in
+  rotated
+  |> List.filter (fun p -> p.state = InTheHand && can_act p)
+  |> List.map (fun p -> p.name)

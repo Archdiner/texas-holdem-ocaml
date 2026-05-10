@@ -105,4 +105,5 @@ type gamestate = {
   public_cards : card list;
   small_blind : int;
   current_bet : int;
+  dealer_index : int;
 }

@@ -20,3 +20,5 @@ val round_done : Gamestates.gamestate -> bool
 *)
 val go_to_next_street :
   Gamestates.gamestate -> Gamestates.action -> Gamestates.gamestate
+
+val action_order : Gamestates.gamestate -> string list
