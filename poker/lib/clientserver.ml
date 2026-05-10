@@ -271,7 +271,10 @@ let hand_score state (player : player) =
 
 let pick_showdown_winner state =
   match Players.active_players state with
-  | [] -> failwith "no active players at showdown"
+  | [] ->
+      invalid_arg
+        "showdown reached with zero active players (should have ended earlier)"
+  | [ only ] -> only
   | first :: rest ->
       List.fold_left
         (fun best next ->
@@ -286,7 +289,10 @@ let pick_showdown_winner state =
 let deal_or_fail draw_fn deck =
   match draw_fn deck with
   | Some value -> value
-  | None -> failwith "deck ran out of cards"
+  | None ->
+      invalid_arg
+        "deck ran out while dealing community cards (unexpected for a standard \
+         Hold'em hand)"
 
 let turn_step deck =
   match Cardgenerator.dealTurn deck with
@@ -341,7 +347,12 @@ let rec read_legal_action ?(show_context = true) conn player state =
 
 let rec betting_round clients state queue =
   match Players.active_players state with
-  | [] -> failwith "no active players"
+  | [] ->
+      let%lwt () =
+        broadcast clients
+          "ERROR Internal error: no active players remain during betting."
+      in
+      Lwt.fail (Failure "no active players during betting")
   | [ winner ] -> Lwt.return (award_pot_to state winner, Some winner)
   | _ -> (
       match queue with
@@ -409,8 +420,15 @@ let ask_continue clients =
 let run_hand clients players small_blind =
   let players = List.map reset_player_for_hand players in
   let deck = Cardgenerator.createDeck () |> Cardgenerator.shuffle in
-  let holes, deck =
-    Cardgenerator.dealHoleCards (List.length players) deck |> Option.get
+  let%lwt holes, deck =
+    match Cardgenerator.dealHoleCards (List.length players) deck with
+    | Some pair -> Lwt.return pair
+    | None ->
+        let%lwt () =
+          broadcast clients
+            "ERROR Could not deal hole cards (unexpected deck state)."
+        in
+        Lwt.fail (Failure "could not deal hole cards")
   in
   let state =
     {

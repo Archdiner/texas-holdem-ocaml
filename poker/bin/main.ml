@@ -34,6 +34,14 @@ let prompt_name () =
   | "" -> "Player"
   | name -> name
 
+let inet_addr_of_string_friendly kind host =
+  try Ok (Unix.inet_addr_of_string host)
+  with Failure _ ->
+    Error
+      (Printf.sprintf
+         "Invalid %s address %S. Try an IPv4 address like 127.0.0.1 or 0.0.0.0."
+         kind host)
+
 let run_server_from_args () =
   let host, port_idx =
     if Array.length Sys.argv > 2 && not (arg_is_int 2) then (Sys.argv.(2), 3)
@@ -45,7 +53,18 @@ let run_server_from_args () =
   let small_blind = parse_int_arg (port_idx + 3) 10 in
   if player_count < 2 || player_count > 6 || chips <= 0 || small_blind <= 0 then
     usage ()
-  else Clientserver.run_server ~host ~port ~player_count ~chips ~small_blind ()
+  else
+    match inet_addr_of_string_friendly "server bind" host with
+    | Error msg ->
+        Printf.eprintf "Error: %s\n" msg;
+        usage ()
+    | Ok _addr -> (
+        try
+          Clientserver.run_server ~host ~port ~player_count ~chips ~small_blind
+            ()
+        with
+        | Failure msg -> Printf.eprintf "Server error: %s\n" msg
+        | exn -> Printf.eprintf "Server error: %s\n" (Printexc.to_string exn))
 
 let run_client_from_args () =
   let host = arg_or 2 "127.0.0.1" in
@@ -55,7 +74,14 @@ let run_client_from_args () =
     else prompt_name ()
   in
   let name = if name = "" then "Player" else name in
-  Clientserver.run_client ~host ~port name
+  match inet_addr_of_string_friendly "server" host with
+  | Error msg ->
+      Printf.eprintf "Error: %s\n" msg;
+      usage ()
+  | Ok _addr -> (
+      try Clientserver.run_client ~host ~port name with
+      | Failure msg -> Printf.eprintf "Client error: %s\n" msg
+      | exn -> Printf.eprintf "Client error: %s\n" (Printexc.to_string exn))
 
 let () =
   if Array.length Sys.argv < 2 then usage ()

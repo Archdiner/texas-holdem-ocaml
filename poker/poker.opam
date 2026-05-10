@@ -10,8 +10,12 @@ homepage: "https://github.com/username/reponame"
 doc: "https://url/to/documentation"
 bug-reports: "https://github.com/username/reponame/issues"
 depends: [
-  "dune" {>= "3.22"}
   "ocaml"
+  "dune" {>= "3.22"}
+  "ounit2" {with-test}
+  "lwt"
+  "lwt_ppx" {build}
+  "bisect_ppx"
   "odoc" {with-doc}
 ]
 build: [
