@@ -48,14 +48,16 @@ let server_help_lines port =
     "----------------------------------------";
     "How to connect:";
     Printf.sprintf
-      "  Same computer: dune exec bin/main.exe client 127.0.0.1 %d YourName"
+      "  Same computer: dune exec --root . bin/main.exe client 127.0.0.1 %d \
+       YourName"
       port;
   ]
   @ List.map
       (fun ip ->
         Printf.sprintf
-          "  Same WiFi:     dune exec bin/main.exe client %s %d TheirName" ip
-          port)
+          "  Same WiFi:     dune exec --root . bin/main.exe client %s %d \
+           TheirName"
+          ip port)
       wifi_ips
   @ [
       (if wifi_ips = [] then
