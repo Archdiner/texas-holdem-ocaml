@@ -23,8 +23,8 @@ let post_blinds (state : gamestate) : gamestate =
   | [] -> failwith "no players"
   | [ _ ] -> failwith "one player"
   | sb_player :: bb_player :: rest ->
-      let sb_amount = state.small_blind in
-      let bb_amount = state.small_blind * 2 in
+      let sb_amount = min state.small_blind sb_player.chips in
+      let bb_amount = min (state.small_blind * 2) bb_player.chips in
       let sb_player' =
         {
           sb_player with

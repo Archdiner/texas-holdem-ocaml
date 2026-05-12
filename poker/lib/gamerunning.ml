@@ -11,7 +11,7 @@ let is_legal_action (player : player) (state : gamestate) = function
   | Check -> amount_to_call player state = 0
   | Call ->
       let to_call = amount_to_call player state in
-      to_call > 0 && player.chips >= to_call
+      to_call > 0
   | Raise amount ->
       let to_call = amount_to_call player state in
       amount > 0 && to_call + amount <= player.chips
@@ -39,18 +39,19 @@ let apply_player_action (player : player) (player_action : player_action)
           }
     | Check -> Ok state
     | Call ->
-        let contribution = state.current_bet - player.money_in_pot in
+        let to_call = amount_to_call player state in
+        let contribution = min to_call player.chips in
         Ok
           {
             state with
             pot = state.pot + contribution;
             players =
               update_player player.name
-                (fun player ->
+                (fun p ->
                   {
-                    player with
-                    money_in_pot = state.current_bet;
-                    chips = player.chips - contribution;
+                    p with
+                    chips = p.chips - contribution;
+                    money_in_pot = p.money_in_pot + contribution;
                   })
                 state.players;
           }
@@ -81,7 +82,8 @@ let round_done (state : gamestate) : bool =
   | [] -> true
   | players ->
       List.for_all
-        (fun player -> player.money_in_pot = state.current_bet)
+        (fun player ->
+          player.money_in_pot = state.current_bet || player.chips = 0)
         players
 
 let go_to_next_street (state : gamestate) (action : action) : gamestate =
@@ -98,7 +100,7 @@ let action_order (state : gamestate) =
   let n = List.length players in
   let start_offset =
     match state.action with
-    | Preflop -> 3
+    | Preflop -> if n = 2 then 0 else 3
     | _ -> 1
   in
   let start = (state.dealer_index + start_offset) mod n in

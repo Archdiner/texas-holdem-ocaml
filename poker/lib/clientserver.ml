@@ -299,20 +299,32 @@ let run_hand clients players small_blind =
   Lwt.return state.players
 
 let rec run_session clients players small_blind =
-  let%lwt players = run_hand clients players small_blind in
-  let%lwt continue = ask_continue clients in
-  if continue then
-    let%lwt () =
-      broadcast clients "All players chose yes. Starting next hand."
-    in
-    run_session clients (rotate_players players) small_blind
-  else
-    let%lwt () =
-      broadcast clients
-        "At least one player chose no, this match is over. (Server stays up; \
-         type ready after the next prompt for a new match.)"
-    in
-    Lwt.return_unit
+  let active_players = List.filter (fun p -> p.chips > 0) players in
+  match active_players with
+  | [] ->
+      let%lwt () =
+        broadcast clients "No players with chips remaining. Game over."
+      in
+      Lwt.return_unit
+  | [ winner ] ->
+      let%lwt () =
+        broadcast clients
+          (Printf.sprintf "WINNER %s wins the match!" winner.name)
+      in
+      Lwt.return_unit
+  | _ ->
+      let%lwt players = run_hand clients active_players small_blind in
+      let%lwt continue = ask_continue clients in
+      if continue then
+        let%lwt () =
+          broadcast clients "All players chose yes. Starting next hand."
+        in
+        run_session clients (rotate_players players) small_blind
+      else
+        let%lwt () =
+          broadcast clients "At least one player chose no, this match is over."
+        in
+        Lwt.return_unit
 
 let run_server ?(host = "0.0.0.0") ?(port = 5000) ?(player_count = 2)
     ?(chips = 1000) ?(small_blind = 10) () =
