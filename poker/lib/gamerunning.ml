@@ -100,7 +100,7 @@ let action_order (state : gamestate) =
   let n = List.length players in
   let start_offset =
     match state.action with
-    | Preflop -> if n = 2 then 0 else 3
+    | Preflop -> if n = 2 then 0 else 2
     | _ -> 1
   in
   let start = (state.dealer_index + start_offset) mod n in
